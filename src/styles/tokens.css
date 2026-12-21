@@ -1,0 +1,71 @@
+/* Stablefolio design tokens — Look 4 (Modern), matching prototype v8 */
+:root {
+  color-scheme: light dark;
+
+  /* Core monochrome palette */
+  --color-bg: light-dark(#ffffff, #000000);
+  --color-text: light-dark(#0a0a0a, #f5f5f7);
+  --color-text-inverse: light-dark(#ffffff, #000000);
+  --color-text-muted: light-dark(#6e6e73, #98989d);
+  --color-border: light-dark(#e5e5ea, #2c2c2e);
+  --color-surface: light-dark(#f4f4f5, #1c1c1e);
+  --color-surface-elevated: light-dark(#ffffff, #2c2c2e);
+  --color-focus: light-dark(#0a0a0a, #f5f5f7);
+
+  /* Semantic status colors */
+  --color-danger: light-dark(#a3261f, #ff8a80);
+  --color-danger-bg: light-dark(#f6e8e7, #3a1a18);
+  --color-warning: light-dark(#6b5418, #e6c06b);
+  --color-warning-bg: light-dark(#f1ece0, #332a17);
+  --color-success: light-dark(#1f5c3a, #7ee2a8);
+  --color-success-bg: light-dark(#e8f3ec, #142e20);
+
+  /* Toast notification tokens */
+  --toast-bg: var(--color-text);
+  --toast-text: var(--color-text-inverse);
+  --toast-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  --toast-success-bg: var(--color-success-bg);
+  --toast-success-text: var(--color-success);
+  --toast-success-border: color-mix(in srgb, var(--color-success) 35%, transparent);
+  --toast-error-bg: var(--color-danger-bg);
+  --toast-error-text: var(--color-danger);
+  --toast-error-border: color-mix(in srgb, var(--color-danger) 35%, transparent);
+
+  /* Typography */
+  --sys: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI",
+    Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Unified type scale (v5/v8 mobile-tested) */
+  --t-xs: 13px;
+  --t-s: 14px;
+  --t-b: 16px;
+  --t-num: 18px;
+  --t-h3: 18px;
+  --t-h2: 26px;
+  --t-kpi: 24px;
+
+  /* Radii & layout */
+  --r-sm: 10px;
+  --r-md: 12px;
+  --r-lg: 14px;
+  --r-xl: 18px;
+  --r-2xl: 20px;
+  --r-pill: 999px;
+  --wrap-max: 1180px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@media (max-width: 520px) {
+  :root {
+    --t-h2: 24px;
+    --t-kpi: 22px;
+  }
+}

@@ -1,0 +1,108 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+
+export const prerender = false;
+
+const nextParam = Astro.url.searchParams.get("next") ?? "/";
+const safeNext =
+  nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/";
+---
+
+<AppLayout title="Sign in" showNav={false}>
+  <main class="wrap" style="max-width: 460px; padding-top: 40px;">
+    <div class="card" style="padding: 24px;">
+      <h1 style="font-size: 28px; margin-bottom: 6px;">Sign in</h1>
+      <p class="s" style="margin: 0 0 20px;">
+        Sign in to access your horses, barns, and shared records.
+      </p>
+
+      <form id="login-form" data-next={safeNext} novalidate>
+        <label class="fld" for="login-email">
+          <span>Email</span>
+          <input
+            id="login-email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            required
+          />
+        </label>
+
+        <label class="fld" for="login-password">
+          <span>Password</span>
+          <input
+            id="login-password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+          />
+        </label>
+
+        <div class="acts" style="margin-top: 16px;">
+          <a class="lnk" href="/signup">Need an account? Sign up</a>
+          <button class="btn pri" type="submit" id="login-submit">
+            Sign in
+          </button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById("login-form") as HTMLFormElement | null;
+    const submitBtn = document.getElementById(
+      "login-submit",
+    ) as HTMLButtonElement | null;
+
+    form?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!submitBtn) return;
+
+      const showErr = (msg: string) => {
+        window.sfToast?.(msg, { variant: "error" });
+      };
+
+      const data = new FormData(form);
+      const email = String(data.get("email") ?? "").trim();
+      const password = String(data.get("password") ?? "");
+
+      if (!email || !password) {
+        showErr("Enter your email and password.");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Signing in…";
+
+      try {
+        const res = await fetch("/api/auth/sign-in/email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ email, password }),
+        });
+
+        if (!res.ok) {
+          const payload = (await res.json().catch(() => null)) as {
+            message?: string;
+            error?: string;
+          } | null;
+          showErr(
+            payload?.message ?? payload?.error ?? "Invalid email or password.",
+          );
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Sign in";
+          return;
+        }
+
+        window.sfQueueToast?.("Signed in.", "success");
+        window.location.href = form.dataset.next || "/";
+      } catch {
+        showErr("Could not reach the server. Please try again.");
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Sign in";
+      }
+    });
+  </script>
+</AppLayout>

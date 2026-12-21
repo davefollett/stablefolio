@@ -1,0 +1,318 @@
+---
+import { env } from "cloudflare:workers";
+import { createDb } from "@/db/client.ts";
+import { BARN_TYPES } from "@/db/schema/core.ts";
+import AppLayout from "@/layouts/AppLayout.astro";
+import { listUserBarns, listUserFacilities } from "@/lib/queries.ts";
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const db = createDb(env.DB);
+const [barns, facilities] = await Promise.all([
+  listUserBarns(db, user.id),
+  listUserFacilities(db, user.id),
+]);
+
+const BARN_TYPE_LABELS: Record<(typeof BARN_TYPES)[number], string> = {
+  home: "Home barn",
+  boarding: "Boarding barn",
+  training: "Training program",
+  show_team: "Show team",
+};
+---
+
+<AppLayout title="Barns and facilities" activeNav="barn">
+  <section class="band">
+    <div class="wrap">
+      <div class="lead">
+        <div>
+          <h1>Barns &amp; facilities</h1>
+          <p>
+            A barn can stand on its own (when barn and facility are the same
+            place), or link to a shared facility with multiple barns.
+          </p>
+        </div>
+        <a class="btn pri" href="/horses/new">Add a horse</a>
+      </div>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <div class="two">
+      <div>
+        <div class="sec">
+          <div>
+            <h2>Your barns</h2>
+            <p>{barns.length} active barn{barns.length === 1 ? "" : "s"}.</p>
+          </div>
+        </div>
+
+        {
+          barns.length > 0 ? (
+            <ul class="list" style="margin-bottom: 24px;">
+              {barns.map((b) => (
+                <li class="row">
+                  <div>
+                    <div class="t">{b.name}</div>
+                    <div class="s">
+                      {[
+                        BARN_TYPE_LABELS[
+                          b.barnType as (typeof BARN_TYPES)[number]
+                        ] ?? b.barnType,
+                        b.facilityName ? `Facility: ${b.facilityName}` : "Standalone",
+                        b.address ?? "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </div>
+                  </div>
+                  <div class="r">
+                    <span class="pill ok">{b.role.replace("_", " ")}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div class="empty" style="margin-bottom: 24px;">
+              No barns yet. Create one using the form to get started.
+            </div>
+          )
+        }
+
+        <div class="sec">
+          <div>
+            <h2>Facilities</h2>
+            <p>
+              Optional physical properties that host one or more barns.
+            </p>
+          </div>
+        </div>
+
+        {
+          facilities.length > 0 ? (
+            <ul class="list">
+              {facilities.map((f) => (
+                <li class="row">
+                  <div>
+                    <div class="t">{f.name}</div>
+                    {f.address && <div class="s">{f.address}</div>}
+                  </div>
+                  <div class="r">
+                    <span class="pill ok">{f.role.replace("_", " ")}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div class="empty">
+              No separate facilities yet. Only needed if multiple barns share a
+              property.
+            </div>
+          )
+        }
+      </div>
+
+      <div>
+        <aside class="card" style="margin-bottom: 16px;">
+          <h3 style="margin-bottom: 12px;">Add a barn</h3>
+          <form id="barn-form" novalidate>
+            <label class="fld" for="barn-name">
+              <span>Barn name</span>
+              <input
+                id="barn-name"
+                name="name"
+                type="text"
+                placeholder="North Show Barn"
+                required
+              />
+            </label>
+
+            <label class="fld" for="barn-type">
+              <span>Type</span>
+              <select id="barn-type" name="barnType">
+                {
+                  BARN_TYPES.map((t) => (
+                    <option value={t}>{BARN_TYPE_LABELS[t]}</option>
+                  ))
+                }
+              </select>
+            </label>
+
+            <label class="fld" for="barn-facility">
+              <span>Facility (optional)</span>
+              <select id="barn-facility" name="facilityId">
+                <option value="">Standalone (barn &amp; facility are the same)</option>
+                {
+                  facilities.map((f) => (
+                    <option value={f.id}>{f.name}</option>
+                  ))
+                }
+              </select>
+            </label>
+
+            <label class="fld" for="barn-address">
+              <span>Address (private to members, optional)</span>
+              <input
+                id="barn-address"
+                name="address"
+                type="text"
+                placeholder="Street, city, state"
+              />
+            </label>
+
+            <div class="acts">
+              <span></span>
+              <button class="btn pri" type="submit" id="barn-submit">
+                Create barn
+              </button>
+            </div>
+          </form>
+        </aside>
+
+        <aside class="card">
+          <h3 style="margin-bottom: 12px;">Add a facility</h3>
+          <form id="fac-form" novalidate>
+            <label class="fld" for="fac-name">
+              <span>Facility name</span>
+              <input
+                id="fac-name"
+                name="name"
+                type="text"
+                placeholder="Cedar Hollow Equestrian Center"
+                required
+              />
+            </label>
+
+            <label class="fld" for="fac-address">
+              <span>Address (optional)</span>
+              <input
+                id="fac-address"
+                name="address"
+                type="text"
+                placeholder="Street, city, state"
+              />
+            </label>
+
+            <div class="acts">
+              <span></span>
+              <button class="btn" type="submit" id="fac-submit">
+                Create facility
+              </button>
+            </div>
+          </form>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const barnForm = document.getElementById(
+      "barn-form",
+    ) as HTMLFormElement | null;
+    const barnBtn = document.getElementById(
+      "barn-submit",
+    ) as HTMLButtonElement | null;
+
+    barnForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!barnBtn) return;
+
+      const fd = new FormData(barnForm);
+      const name = String(fd.get("name") ?? "").trim();
+      if (!name) {
+        window.sfToast?.("Enter a barn name.", { variant: "error" });
+        return;
+      }
+
+      barnBtn.disabled = true;
+      barnBtn.textContent = "Creating…";
+
+      try {
+        const res = await fetch("/api/v1/barns", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            name,
+            barnType: String(fd.get("barnType") ?? "home"),
+            facilityId: String(fd.get("facilityId") ?? "") || null,
+            address: String(fd.get("address") ?? "").trim() || null,
+          }),
+        });
+        if (!res.ok) {
+          const payload = (await res.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          window.sfToast?.(payload?.error ?? "Could not create barn.", {
+            variant: "error",
+          });
+          barnBtn.disabled = false;
+          barnBtn.textContent = "Create barn";
+          return;
+        }
+        window.sfQueueToast?.(`${name} created.`, "success");
+        window.location.reload();
+      } catch {
+        window.sfToast?.("Network error. Please try again.", {
+          variant: "error",
+        });
+        barnBtn.disabled = false;
+        barnBtn.textContent = "Create barn";
+      }
+    });
+
+    const facForm = document.getElementById(
+      "fac-form",
+    ) as HTMLFormElement | null;
+    const facBtn = document.getElementById(
+      "fac-submit",
+    ) as HTMLButtonElement | null;
+
+    facForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!facBtn) return;
+
+      const fd = new FormData(facForm);
+      const name = String(fd.get("name") ?? "").trim();
+      if (!name) {
+        window.sfToast?.("Enter a facility name.", { variant: "error" });
+        return;
+      }
+
+      facBtn.disabled = true;
+      facBtn.textContent = "Creating…";
+
+      try {
+        const res = await fetch("/api/v1/facilities", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            name,
+            address: String(fd.get("address") ?? "").trim() || null,
+          }),
+        });
+        if (!res.ok) {
+          const payload = (await res.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          window.sfToast?.(payload?.error ?? "Could not create facility.", {
+            variant: "error",
+          });
+          facBtn.disabled = false;
+          facBtn.textContent = "Create facility";
+          return;
+        }
+        window.sfQueueToast?.(`${name} created.`, "success");
+        window.location.reload();
+      } catch {
+        window.sfToast?.("Network error. Please try again.", {
+          variant: "error",
+        });
+        facBtn.disabled = false;
+        facBtn.textContent = "Create facility";
+      }
+    });
+  </script>
+</AppLayout>

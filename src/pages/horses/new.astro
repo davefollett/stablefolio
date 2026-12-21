@@ -1,0 +1,245 @@
+---
+import { env } from "cloudflare:workers";
+import { createDb } from "@/db/client.ts";
+import { HEIGHT_UNITS, HORSE_SEXES } from "@/db/schema/core.ts";
+import AppLayout from "@/layouts/AppLayout.astro";
+import { listUserBarns } from "@/lib/queries.ts";
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const db = createDb(env.DB);
+const barns = await listUserBarns(db, user.id);
+
+const COAT_OPTIONS = [
+  "Bay",
+  "Chestnut",
+  "Grey",
+  "Black",
+  "Palomino",
+  "Buckskin",
+  "Dun",
+  "Roan",
+  "Pinto",
+];
+---
+
+<AppLayout title="Add a horse" activeNav="horses">
+  <section class="band">
+    <div class="wrap">
+      <div class="lead">
+        <div>
+          <h1>Add a horse</h1>
+          <p>
+            Start with the basics. You can add encrypted papers, IDs, and care
+            notes right on the horse's profile.
+          </p>
+        </div>
+        <a class="btn" href="/">‹ All horses</a>
+      </div>
+    </div>
+  </section>
+
+  <main class="wrap" style="max-width: 680px;">
+    <div class="card" style="padding: 20px;">
+      <form id="new-horse-form" novalidate>
+        <label class="fld" for="h-name">
+          <span>Barn name</span>
+          <input
+            id="h-name"
+            name="barnName"
+            type="text"
+            placeholder="Juniper"
+            required
+          />
+        </label>
+
+        <label class="fld" for="h-reg">
+          <span>Registered / show name</span>
+          <input
+            id="h-reg"
+            name="registeredName"
+            type="text"
+            placeholder="Optional"
+          />
+        </label>
+
+        <div class="two" style="gap: 12px;">
+          <label class="fld" for="h-breed">
+            <span>Breed</span>
+            <input
+              id="h-breed"
+              name="breed"
+              type="text"
+              placeholder="Warmblood, Thoroughbred..."
+            />
+          </label>
+
+          <label class="fld" for="h-sex">
+            <span>Sex</span>
+            <select id="h-sex" name="sex">
+              <option value="">Not set</option>
+              {
+                HORSE_SEXES.map((s) => (
+                  <option value={s}>
+                    {s.charAt(0).toUpperCase() + s.slice(1)}
+                  </option>
+                ))
+              }
+            </select>
+          </label>
+        </div>
+
+        <div class="two" style="gap: 12px;">
+          <label class="fld" for="h-colour">
+            <span>Colour</span>
+            <select id="h-colour" name="colour">
+              <option value="">Not set</option>
+              {COAT_OPTIONS.map((c) => <option value={c}>{c}</option>)}
+            </select>
+          </label>
+
+          <label class="fld" for="h-foal">
+            <span>Foal date</span>
+            <input id="h-foal" name="foalDate" type="date" />
+          </label>
+        </div>
+
+        <div class="two" style="gap: 12px;">
+          <label class="fld" for="h-height">
+            <span>Height (e.g. 16.0–16.3 for hh)</span>
+            <input
+              id="h-height"
+              name="heightValue"
+              type="number"
+              step="0.1"
+              inputmode="decimal"
+              placeholder="16.2"
+            />
+          </label>
+
+          <label class="fld" for="h-hunit">
+            <span>Height unit</span>
+            <select id="h-hunit" name="heightUnit">
+              {HEIGHT_UNITS.map((u) => <option value={u}>{u}</option>)}
+            </select>
+          </label>
+        </div>
+
+        <label class="fld" for="h-barn">
+          <span>Current barn</span>
+          <select id="h-barn" name="currentBarnId">
+            <option value="">No barn assigned yet</option>
+            {
+              barns.map((b, idx) => (
+                <option value={b.id} selected={idx === 0}>
+                  {b.name}
+                  {b.facilityName ? ` (${b.facilityName})` : ""}
+                </option>
+              ))
+            }
+          </select>
+        </label>
+
+        {
+          barns.length === 0 && (
+            <p class="s" style="margin: -4px 0 12px;">
+              You don't have a barn yet — you can{" "}
+              <a class="call" href="/barns">
+                create one here
+              </a>{" "}
+              or save the horse unassigned for now.
+            </p>
+          )
+        }
+
+        <div class="acts" style="margin-top: 16px;">
+          <a class="btn" href="/">Cancel</a>
+          <button class="btn pri" type="submit" id="horse-submit">
+            Save horse
+          </button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById(
+      "new-horse-form",
+    ) as HTMLFormElement | null;
+    const submitBtn = document.getElementById(
+      "horse-submit",
+    ) as HTMLButtonElement | null;
+
+    form?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!submitBtn) return;
+
+      const showErr = (msg: string) => {
+        window.sfToast?.(msg, { variant: "error" });
+      };
+
+      const fd = new FormData(form);
+      const barnName = String(fd.get("barnName") ?? "").trim();
+      if (!barnName) {
+        showErr("Barn name is required.");
+        return;
+      }
+
+      const heightRaw = String(fd.get("heightValue") ?? "").trim();
+      const heightValue = heightRaw === "" ? null : Number(heightRaw);
+      const heightUnit = String(fd.get("heightUnit") ?? "hh");
+
+      if (heightValue !== null && heightUnit === "hh") {
+        const frac = Number(heightValue.toFixed(4)).toString().split(".")[1] ?? "0";
+        if (!["0", "1", "2", "3"].includes(frac)) {
+          showErr(
+            "Height in hands (hh) only allows .0, .1, .2, or .3 (4 inches rolls over to the next hand).",
+          );
+          return;
+        }
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Saving…";
+
+      try {
+        const res = await fetch("/api/v1/horses", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            barnName,
+            registeredName: String(fd.get("registeredName") ?? "").trim() || null,
+            breed: String(fd.get("breed") ?? "").trim() || null,
+            sex: String(fd.get("sex") ?? "") || null,
+            colour: String(fd.get("colour") ?? "") || null,
+            foalDate: String(fd.get("foalDate") ?? "") || null,
+            heightValue: Number.isFinite(heightValue) ? heightValue : null,
+            heightUnit: String(fd.get("heightUnit") ?? "hh"),
+            currentBarnId: String(fd.get("currentBarnId") ?? "") || null,
+          }),
+        });
+
+        const payload = (await res.json().catch(() => null)) as {
+          horse?: { id: string };
+          error?: string;
+        } | null;
+
+        if (!res.ok || !payload?.horse?.id) {
+          showErr(payload?.error ?? "Could not save horse.");
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Save horse";
+          return;
+        }
+
+        window.sfQueueToast?.(`${barnName} added.`, "success");
+        window.location.href = `/horses/${payload.horse.id}`;
+      } catch {
+        showErr("Network error. Please try again.");
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Save horse";
+      }
+    });
+  </script>
+</AppLayout>

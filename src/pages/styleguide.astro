@@ -1,0 +1,163 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+
+export const prerender = false;
+---
+
+<AppLayout title="Styleguide" activeNav={null}>
+  <section class="band">
+    <div class="wrap">
+      <div class="lead">
+        <div>
+          <h1>Styleguide</h1>
+          <p>
+            Global Look 4 ("Modern") tokens and UI primitives shared across
+            Stablefolio, matching prototype v8.
+          </p>
+        </div>
+        <div class="btns">
+          <button class="btn sm" type="button" data-theme-set="auto">
+            System
+          </button>
+          <button class="btn sm" type="button" data-theme-set="light">
+            Light
+          </button>
+          <button class="btn sm" type="button" data-theme-set="dark">
+            Dark
+          </button>
+        </div>
+      </div>
+
+      <div class="facts">
+        <div class="fact"><b>16.2 hh</b><span>Height</span></div>
+        <div class="fact"><b>1,190 lb</b><span>Weight tape</span></div>
+        <div class="fact"><b>2015</b><span>Foaled</span></div>
+        <div class="fact"><b>Mare</b><span>Sex</span></div>
+      </div>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <div class="sec">
+      <div>
+        <h2>Buttons, Chips &amp; Segmented Control</h2>
+        <p>Minimum 40–44px tap targets on touch devices.</p>
+      </div>
+    </div>
+
+    <div class="btns" style="margin-bottom: 16px;">
+      <button class="btn pri" type="button">Primary</button>
+      <button class="btn" type="button">Secondary</button>
+      <button class="btn sm" type="button">Small</button>
+      <button class="btn del" type="button">Delete</button>
+      <button class="btn" type="button" disabled>Disabled</button>
+      <button class="edit" type="button">Edit</button>
+      <button class="addf" type="button">Add</button>
+    </div>
+
+    <div class="chips">
+      <button class="chip" type="button" aria-pressed="true">All (12)</button>
+      <button class="chip" type="button" aria-pressed="false">In use (7)</button>
+      <button class="chip" type="button" aria-pressed="false">Shared (2)</button>
+      <button class="chip" type="button" aria-pressed="false">Spare (3)</button>
+    </div>
+
+    <div class="seg" role="group" aria-label="Sample view switch">
+      <button type="button" aria-pressed="true">Results</button>
+      <button type="button" aria-pressed="false">Planner</button>
+    </div>
+
+    <div class="two">
+      <div>
+        <div class="sec">
+          <div>
+            <h2>List Rows &amp; Status Pills</h2>
+            <p>Monochrome defaults with red/amber strictly for urgency.</p>
+          </div>
+        </div>
+        <ul class="list">
+          <li class="row">
+            <div>
+              <div class="t">Routine float</div>
+              <div class="s">Dental · Sample Vet</div>
+            </div>
+            <div class="r">
+              <span class="pill over">Overdue 35 days</span>
+              <button class="edit" type="button">Edit</button>
+            </div>
+          </li>
+          <li class="row">
+            <div>
+              <div class="t">Front shoes, trim behind</div>
+              <div class="s">Farrier · Sample Farrier</div>
+            </div>
+            <div class="r">
+              <span class="pill soon">Due in 4 days</span>
+              <button class="edit" type="button">Edit</button>
+            </div>
+          </li>
+          <li class="row">
+            <div>
+              <div class="t">Coggins test</div>
+              <div class="s">Coggins · Copy in trunk folder</div>
+            </div>
+            <div class="r">
+              <span class="pill ok">Due 25 Jan 2027</span>
+              <button class="edit" type="button">Edit</button>
+            </div>
+          </li>
+          <li class="row">
+            <div>
+              <div class="t">Turnout blanket</div>
+              <div class="s">Horseware Rambo</div>
+            </div>
+            <div class="r">
+              <span class="big">78"</span>
+              <button class="edit" type="button">Edit</button>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <aside class="card">
+        <h3 style="margin-bottom: 12px;">Form Controls &amp; Card</h3>
+        <label class="fld">
+          <span>Barn name</span>
+          <input type="text" placeholder="Juniper" />
+        </label>
+        <label class="fld">
+          <span>Sex</span>
+          <select>
+            <option>Mare</option>
+            <option>Gelding</option>
+            <option>Stallion</option>
+          </select>
+        </label>
+        <label class="fld">
+          <span>Notes</span>
+          <textarea placeholder="Feed, care, or fitting notes..."></textarea>
+        </label>
+        <div class="acts">
+          <span></span>
+          <div>
+            <button class="btn" type="button">Cancel</button>
+            <button class="btn pri" type="button">Save</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    document.querySelectorAll<HTMLButtonElement>("[data-theme-set]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.dataset.themeSet;
+        if (mode === "light" || mode === "dark") {
+          document.documentElement.dataset.theme = mode;
+        } else {
+          delete document.documentElement.dataset.theme;
+        }
+      });
+    });
+  </script>
+</AppLayout>

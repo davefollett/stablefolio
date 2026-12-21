@@ -1,69 +1,160 @@
 ---
+import { env } from "cloudflare:workers";
+import HorsePlaceholder from "@/components/HorsePlaceholder.astro";
+import { createDb } from "@/db/client.ts";
+import AppLayout from "@/layouts/AppLayout.astro";
+import {
+  listAccessibleHorses,
+  listUserBarns,
+  type AccessibleHorseSummary,
+  type BarnSummary,
+} from "@/lib/queries.ts";
+
 export const prerender = false;
+
+const user = Astro.locals.user;
+let horses: AccessibleHorseSummary[] = [];
+let barns: BarnSummary[] = [];
+
+if (user && env.DB) {
+  const db = createDb(env.DB);
+  [horses, barns] = await Promise.all([
+    listAccessibleHorses(db, user.id),
+    listUserBarns(db, user.id),
+  ]);
+}
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Stablefolio</title>
-    <style>
-      :root {
-        color-scheme: light dark;
-        --bg: light-dark(#ffffff, #000000);
-        --ink: light-dark(#0a0a0a, #f5f5f7);
-        --muted: light-dark(#6e6e73, #98989d);
-        --line: light-dark(#e5e5ea, #2c2c2e);
-        --panel: light-dark(#f4f4f5, #1c1c1e);
-        --sys: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter,
-          "Segoe UI", Roboto, sans-serif;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--ink);
-        font: 16px/1.5 var(--sys);
-        -webkit-font-smoothing: antialiased;
-      }
-      main {
-        max-width: 720px;
-        margin: 0 auto;
-        padding: 48px 20px;
-      }
-      h1 {
-        font-size: 36px;
-        letter-spacing: -0.02em;
-        margin: 0 0 8px;
-      }
-      p {
-        color: var(--muted);
-        margin: 0 0 24px;
-      }
-      .card {
-        background: var(--panel);
-        border-radius: 18px;
-        padding: 20px;
-      }
-      code {
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 14px;
-      }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>Stablefolio</h1>
-      <p>
-        Owner-first horse records and sharing, running on Astro, Hono,
-        Cloudflare Workers, D1, and R2.
-      </p>
-      <div class="card">
-        API health endpoint: <code>GET /api/health</code>
-      </div>
-    </main>
-  </body>
-</html>
+<AppLayout
+  title={user ? "Your barn" : "Stablefolio"}
+  activeNav={user ? "horses" : null}
+  showNav={Boolean(user)}
+>
+  {
+    !user ? (
+      <section class="band">
+        <div class="wrap" style="padding-block: 40px 56px;">
+          <div class="lead" style="padding-top: 0;">
+            <div>
+              <h1>Every horse's records, in one place.</h1>
+              <p>
+                Papers, encrypted IDs, health history, sizes, blankets, gear,
+                and show records that belong to the horse and move with them
+                across barns.
+              </p>
+            </div>
+            <div class="btns">
+              <a class="btn pri" href="/signup">Create account</a>
+              <a class="btn" href="/login">Sign in</a>
+            </div>
+          </div>
+
+          <div class="grid" style="margin-top: 16px;">
+            <div class="card">
+              <h3>Owner-first records</h3>
+              <p class="s" style="margin: 6px 0 0;">
+                Ownership sits on the horse, so records follow them when they
+                change barns.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Flexible barn &amp; facility sharing</h3>
+              <p class="s" style="margin: 6px 0 0;">
+                Share with trainers, barn managers, lease riders, or youth
+                riders with granular controls.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Private by design</h3>
+              <p class="s" style="margin: 6px 0 0;">
+                Microchips, USEF, and registry numbers are encrypted at the
+                application layer.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    ) : (
+      <>
+        <section class="band">
+          <div class="wrap">
+            <div class="lead">
+              <div>
+                <h1>Your barn</h1>
+                <p>
+                  Every horse's papers, profile, health dates, gear, and shows
+                  in one place.
+                </p>
+              </div>
+              <div class="btns">
+                <a class="btn" href="/barns">
+                  Barns{barns.length ? ` (${barns.length})` : ""}
+                </a>
+                <a class="btn pri" href="/horses/new">Add a horse</a>
+              </div>
+            </div>
+
+            {barns.length === 0 && (
+              <div class="samp">
+                <span>
+                  Set up a barn (and optional facility) to organize where your
+                  horses live.
+                </span>
+                <a class="btn sm" href="/barns">Create a barn</a>
+              </div>
+            )}
+
+            {horses.length > 0 ? (
+              <div class="grid">
+                {horses.map((h) => {
+                  const subtitle = [
+                    h.heightValue ? `${h.heightValue} ${h.heightUnit}` : "",
+                    h.breed ?? "",
+                  ]
+                    .filter(Boolean)
+                    .join(", ");
+                  return (
+                    <a class="hcard" href={`/horses/${h.id}`}>
+                      <HorsePlaceholder colour={h.colour} seedId={h.id} />
+                      <div class="hinfo">
+                        <div class="nm">{h.barnName}</div>
+                        <div class="hmeta">
+                          <span>{subtitle || "Horse profile"}</span>
+                          <span>
+                            {h.currentBarnName ??
+                              (h.isOwner ? "Unassigned barn" : "Shared")}
+                          </span>
+                        </div>
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
+            ) : (
+              <div class="empty">
+                No horses yet.{" "}
+                <a class="call" href="/horses/new">
+                  Add your first horse
+                </a>{" "}
+                to start their records.
+              </div>
+            )}
+          </div>
+        </section>
+
+        <main class="wrap">
+          <div class="sec">
+            <div>
+              <h2>Coming up</h2>
+              <p>
+                Health due dates, calendar appointments, entry deadlines, and
+                medicine expiries will appear here as those modules are added.
+              </p>
+            </div>
+          </div>
+          <div class="empty">Nothing due in the next six weeks.</div>
+        </main>
+      </>
+    )
+  }
+</AppLayout>

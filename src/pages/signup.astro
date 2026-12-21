@@ -1,0 +1,293 @@
+---
+import { PRIMARY_ROLES, type PrimaryRole } from "@/db/schema/auth.ts";
+import AppLayout from "@/layouts/AppLayout.astro";
+
+export const prerender = false;
+
+const ROLE_OPTIONS: Array<{
+  value: PrimaryRole;
+  label: string;
+  hint: string;
+}> = [
+  {
+    value: "horse_owner",
+    label: "Horse owner",
+    hint: "Own horses, keep papers/IDs, and share records with your care team",
+  },
+  {
+    value: "barn_owner",
+    label: "Barn owner / manager",
+    hint: "Run a boarding or training barn and organize horses in your care",
+  },
+  {
+    value: "facility_owner",
+    label: "Facility owner / manager",
+    hint: "Manage a physical property that hosts one or more barns",
+  },
+  {
+    value: "trainer",
+    label: "Trainer",
+    hint: "Manage a training program or collaborate on horses in your barn",
+  },
+  {
+    value: "rider",
+    label: "Rider / lease rider",
+    hint: "Access horses shared with you by an owner or parent",
+  },
+  {
+    value: "provider",
+    label: "Vet / farrier / provider",
+    hint: "Join free to view and log care for horses shared with you",
+  },
+];
+
+// Keep TS checked against schema enum
+void PRIMARY_ROLES;
+---
+
+<AppLayout title="Create account" showNav={false}>
+  <main class="wrap" style="max-width: 520px; padding-top: 32px;">
+    <div class="card" style="padding: 24px;">
+      <h1 style="font-size: 28px; margin-bottom: 6px;">Create account</h1>
+      <p class="s" style="margin: 0 0 20px;">
+        Choose how you'll primarily use Stablefolio. You can always hold
+        multiple roles later (for example, a trainer who also owns horses).
+      </p>
+
+      <form id="signup-form" novalidate>
+        <label class="fld" for="signup-role">
+          <span>I am joining as a…</span>
+          <select id="signup-role" name="primaryRole">
+            {
+              ROLE_OPTIONS.map((opt) => (
+                <option value={opt.value}>{opt.label}</option>
+              ))
+            }
+          </select>
+        </label>
+        <p class="s" id="role-hint" style="margin: -6px 0 14px;">
+          {ROLE_OPTIONS[0]!.hint}
+        </p>
+
+        <label class="fld" for="signup-name">
+          <span>Your name</span>
+          <input
+            id="signup-name"
+            name="name"
+            type="text"
+            autocomplete="name"
+            required
+          />
+        </label>
+
+        <label class="fld" for="signup-email">
+          <span>Email</span>
+          <input
+            id="signup-email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            required
+          />
+        </label>
+
+        <label class="fld" for="signup-password">
+          <span>Password (at least 8 characters)</span>
+          <input
+            id="signup-password"
+            name="password"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            required
+          />
+        </label>
+
+        <div id="setup-facility-wrap" hidden>
+          <label class="fld" for="signup-facility">
+            <span>Facility name (optional — can add later)</span>
+            <input
+              id="signup-facility"
+              name="facilityName"
+              type="text"
+              placeholder="Cedar Hollow Equestrian Center"
+            />
+          </label>
+        </div>
+
+        <div id="setup-barn-wrap">
+          <label class="fld" for="signup-barn">
+            <span id="signup-barn-label">Home or barn name (optional)</span>
+            <input
+              id="signup-barn"
+              name="barnName"
+              type="text"
+              placeholder="e.g. Morgan Family Barn"
+            />
+          </label>
+        </div>
+
+        <div class="acts" style="margin-top: 16px;">
+          <a class="lnk" href="/login">Already have an account? Sign in</a>
+          <button class="btn pri" type="submit" id="signup-submit">
+            Create account
+          </button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    const HINTS: Record<string, string> = {
+      horse_owner:
+        "Own horses, keep papers/IDs, and share records with your care team",
+      barn_owner:
+        "Run a boarding or training barn and organize horses in your care",
+      facility_owner:
+        "Manage a physical property that hosts one or more barns",
+      trainer:
+        "Manage a training program or collaborate on horses in your barn",
+      rider: "Access horses shared with you by an owner or parent",
+      provider: "Join free to view and log care for horses shared with you",
+    };
+
+    const BARN_TYPE_BY_ROLE: Record<string, string> = {
+      horse_owner: "home",
+      barn_owner: "boarding",
+      facility_owner: "boarding",
+      trainer: "training",
+    };
+
+    const roleSelect = document.getElementById(
+      "signup-role",
+    ) as HTMLSelectElement | null;
+    const roleHint = document.getElementById("role-hint");
+    const facWrap = document.getElementById("setup-facility-wrap");
+    const barnWrap = document.getElementById("setup-barn-wrap");
+    const barnLabel = document.getElementById("signup-barn-label");
+
+    function updateRoleUI() {
+      const role = roleSelect?.value ?? "horse_owner";
+      if (roleHint) roleHint.textContent = HINTS[role] ?? "";
+      if (facWrap) facWrap.hidden = role !== "facility_owner";
+      const showBarn =
+        role === "horse_owner" ||
+        role === "barn_owner" ||
+        role === "facility_owner" ||
+        role === "trainer";
+      if (barnWrap) barnWrap.hidden = !showBarn;
+      if (barnLabel) {
+        barnLabel.textContent =
+          role === "barn_owner"
+            ? "Barn name (optional — can add later)"
+            : role === "facility_owner"
+              ? "First barn at this facility (optional)"
+              : role === "trainer"
+                ? "Training program / barn name (optional)"
+                : "Home or barn name (optional)";
+      }
+    }
+
+    roleSelect?.addEventListener("change", updateRoleUI);
+    updateRoleUI();
+
+    const form = document.getElementById(
+      "signup-form",
+    ) as HTMLFormElement | null;
+    const submitBtn = document.getElementById(
+      "signup-submit",
+    ) as HTMLButtonElement | null;
+
+    form?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!submitBtn) return;
+
+      const showErr = (msg: string) => {
+        window.sfToast?.(msg, { variant: "error" });
+      };
+
+      const data = new FormData(form);
+      const name = String(data.get("name") ?? "").trim();
+      const email = String(data.get("email") ?? "").trim();
+      const password = String(data.get("password") ?? "");
+      const primaryRole = String(data.get("primaryRole") ?? "horse_owner");
+      const facilityName = String(data.get("facilityName") ?? "").trim();
+      const barnName = String(data.get("barnName") ?? "").trim();
+
+      if (!name || !email || password.length < 8) {
+        showErr(
+          "Enter your name, email, and a password of at least 8 characters.",
+        );
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Creating account…";
+
+      try {
+        const res = await fetch("/api/auth/sign-up/email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ name, email, password, primaryRole }),
+        });
+
+        if (!res.ok) {
+          const payload = (await res.json().catch(() => null)) as {
+            message?: string;
+            error?: string;
+          } | null;
+          showErr(
+            payload?.message ??
+              payload?.error ??
+              "Could not create your account.",
+          );
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Create account";
+          return;
+        }
+
+        // Optional role-aware initial setup right after session cookie is issued
+        let createdFacilityId: string | null = null;
+        if (primaryRole === "facility_owner" && facilityName) {
+          const facRes = await fetch("/api/v1/facilities", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ name: facilityName }),
+          });
+          if (facRes.ok) {
+            const facData = (await facRes.json()) as {
+              facility?: { id: string };
+            };
+            createdFacilityId = facData.facility?.id ?? null;
+          }
+        }
+
+        if (barnName && BARN_TYPE_BY_ROLE[primaryRole]) {
+          await fetch("/api/v1/barns", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({
+              name: barnName,
+              barnType: BARN_TYPE_BY_ROLE[primaryRole],
+              facilityId: createdFacilityId,
+            }),
+          });
+        }
+
+        window.sfQueueToast?.("Account created.", "success");
+        if (primaryRole === "facility_owner" || primaryRole === "barn_owner") {
+          window.location.href = "/barns";
+        } else {
+          window.location.href = "/";
+        }
+      } catch {
+        showErr("Could not reach the server. Please try again.");
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Create account";
+      }
+    });
+  </script>
+</AppLayout>

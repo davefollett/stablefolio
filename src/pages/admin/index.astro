@@ -1,0 +1,258 @@
+---
+import { count, desc, eq, isNull } from "drizzle-orm";
+import { env } from "cloudflare:workers";
+import { createDb } from "@/db/client.ts";
+import { users } from "@/db/schema/auth.ts";
+import { barns, facilities, horses } from "@/db/schema/core.ts";
+import { auditEvents } from "@/db/schema/security.ts";
+import AppLayout from "@/layouts/AppLayout.astro";
+
+export const prerender = false;
+
+const currentUser = Astro.locals.user;
+if (!currentUser || currentUser.systemRole !== "admin") {
+  return new Response("Forbidden: Platform admin access required.", {
+    status: 403,
+  });
+}
+
+const db = createDb(env.DB);
+const [
+  [userCount],
+  [facilityCount],
+  [barnCount],
+  [horseCount],
+  allUsers,
+  allBarns,
+  recentAudit,
+] = await Promise.all([
+  db.select({ value: count() }).from(users),
+  db
+    .select({ value: count() })
+    .from(facilities)
+    .where(isNull(facilities.deletedAt)),
+  db.select({ value: count() }).from(barns).where(isNull(barns.deletedAt)),
+  db.select({ value: count() }).from(horses).where(isNull(horses.deletedAt)),
+  db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      primaryRole: users.primaryRole,
+      systemRole: users.systemRole,
+      managedByUserId: users.managedByUserId,
+      createdAt: users.createdAt,
+    })
+    .from(users)
+    .orderBy(desc(users.createdAt)),
+  db
+    .select({
+      id: barns.id,
+      name: barns.name,
+      barnType: barns.barnType,
+      facilityName: facilities.name,
+    })
+    .from(barns)
+    .leftJoin(facilities, eq(barns.facilityId, facilities.id))
+    .where(isNull(barns.deletedAt))
+    .orderBy(barns.name),
+  db
+    .select({
+      id: auditEvents.id,
+      entityType: auditEvents.entityType,
+      entityId: auditEvents.entityId,
+      action: auditEvents.action,
+      createdAt: auditEvents.createdAt,
+    })
+    .from(auditEvents)
+    .orderBy(desc(auditEvents.createdAt))
+    .limit(20),
+]);
+
+function fmtStamp(d: Date): string {
+  return d.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+---
+
+<AppLayout title="Platform Admin" activeNav={null}>
+  <section class="band">
+    <div class="wrap">
+      <div class="lead">
+        <div>
+          <h1>Platform Admin</h1>
+          <p>
+            Site-wide user accounts, barns, facilities, and redacted audit
+            history. Encrypted horse identifiers remain private to owners.
+          </p>
+        </div>
+        <a class="btn" href="/">‹ Back to app</a>
+      </div>
+
+      <div class="facts">
+        <div class="fact">
+          <b>{userCount?.value ?? 0}</b>
+          <span>Users</span>
+        </div>
+        <div class="fact">
+          <b>{facilityCount?.value ?? 0}</b>
+          <span>Facilities</span>
+        </div>
+        <div class="fact">
+          <b>{barnCount?.value ?? 0}</b>
+          <span>Barns</span>
+        </div>
+        <div class="fact">
+          <b>{horseCount?.value ?? 0}</b>
+          <span>Active horses</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <div class="two">
+      <div>
+        <div class="sec">
+          <div>
+            <h2>Users ({allUsers.length})</h2>
+            <p>Manage platform-level admin privileges.</p>
+          </div>
+        </div>
+
+        <ul class="list">
+          {
+            allUsers.map((u) => {
+              const isSelf = u.id === currentUser.id;
+              const isAdmin = u.systemRole === "admin";
+              return (
+                <li class="row">
+                  <div>
+                    <div class="t">{u.name}</div>
+                    <div class="s">{u.email}</div>
+                    <div class="pills">
+                      <span class="pill ok">
+                        {u.primaryRole.replace("_", " ")}
+                      </span>
+                      {isAdmin && (
+                        <span class="pill soon">platform admin</span>
+                      )}
+                      {u.managedByUserId && (
+                        <span class="pill ok">managed minor</span>
+                      )}
+                    </div>
+                  </div>
+                  <div class="r">
+                    {!isSelf && (
+                      <button
+                        class="btn sm"
+                        type="button"
+                        data-role-toggle={u.id}
+                        data-next-role={isAdmin ? "user" : "admin"}
+                      >
+                        {isAdmin ? "Remove admin" : "Make admin"}
+                      </button>
+                    )}
+                    {isSelf && <span class="s">You</span>}
+                  </div>
+                </li>
+              );
+            })
+          }
+        </ul>
+      </div>
+
+      <div>
+        <aside class="card" style="margin-bottom: 16px;">
+          <h3 style="margin-bottom: 8px;">Barns ({allBarns.length})</h3>
+          {
+            allBarns.length > 0 ? (
+              <ul class="list">
+                {allBarns.map((b) => (
+                  <li class="row">
+                    <div>
+                      <div class="t">{b.name}</div>
+                      <div class="s">
+                        {b.barnType.replace("_", " ")}
+                        {b.facilityName
+                          ? ` · ${b.facilityName}`
+                          : " · Standalone"}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="s" style="margin: 0;">No barns yet.</p>
+            )
+          }
+        </aside>
+
+        <aside class="card">
+          <h3 style="margin-bottom: 8px;">Recent audit events</h3>
+          {
+            recentAudit.length > 0 ? (
+              <ul class="list">
+                {recentAudit.map((ev) => (
+                  <li class="row">
+                    <div>
+                      <div class="t">
+                        {ev.action} · {ev.entityType}
+                      </div>
+                      <div class="s">{fmtStamp(ev.createdAt)}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="s" style="margin: 0;">No audit events recorded yet.</p>
+            )
+          }
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    document
+      .querySelectorAll<HTMLButtonElement>("[data-role-toggle]")
+      .forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const userId = btn.dataset.roleToggle;
+          const nextRole = btn.dataset.nextRole;
+          if (!userId || !nextRole) return;
+
+          btn.disabled = true;
+          try {
+            const res = await fetch(`/api/v1/admin/users/${userId}/role`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              credentials: "same-origin",
+              body: JSON.stringify({ systemRole: nextRole }),
+            });
+            if (!res.ok) {
+              const payload = (await res.json().catch(() => null)) as {
+                error?: string;
+              } | null;
+              window.sfToast?.(payload?.error ?? "Could not update user role.", {
+                variant: "error",
+              });
+              btn.disabled = false;
+              return;
+            }
+            window.sfQueueToast?.("User role updated.", "success");
+            window.location.reload();
+          } catch {
+            window.sfToast?.("Network error. Please try again.", {
+              variant: "error",
+            });
+            btn.disabled = false;
+          }
+        });
+      });
+  </script>
+</AppLayout>

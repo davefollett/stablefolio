@@ -72,7 +72,11 @@ class MemoryD1PreparedStatement {
   }
 }
 
-export function createTestDb(): { db: AppDb; raw: DatabaseSync } {
+export function createTestDb(): {
+  db: AppDb;
+  d1: D1Database;
+  raw: DatabaseSync;
+} {
   const raw = new DatabaseSync(":memory:");
   raw.exec("PRAGMA foreign_keys = ON;");
 
@@ -110,5 +114,5 @@ export function createTestDb(): { db: AppDb; raw: DatabaseSync } {
     },
   } as unknown as D1Database;
 
-  return { db: createDb(d1Shim), raw };
+  return { db: createDb(d1Shim), d1: d1Shim, raw };
 }

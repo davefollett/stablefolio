@@ -1,0 +1,123 @@
+---
+export interface Props {
+  colour?: string | null;
+  seedId: string;
+}
+
+const { colour, seedId } = Astro.props;
+
+const COAT_HEX: Record<string, [string, string]> = {
+  bay: ["#6b3c1f", "#1f1512"],
+  chestnut: ["#a5552a", "#7a3a1a"],
+  grey: ["#c9c9c4", "#8e8e88"],
+  gray: ["#c9c9c4", "#8e8e88"],
+  black: ["#2a2a2c", "#141416"],
+  palomino: ["#d6a84c", "#efe2bf"],
+  buckskin: ["#c99a55", "#211812"],
+  dun: ["#b8955e", "#3a2a1c"],
+  roan: ["#9a7f74", "#3a2a24"],
+  pinto: ["#f2eee6", "#5a3a22"],
+  paint: ["#f2eee6", "#5a3a22"],
+};
+
+function mixHex(a: string, b: string, t: number): string {
+  const parse = (hex: string) =>
+    [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const A = parse(a);
+  const B = parse(b);
+  return (
+    "#" +
+    A.map((v, i) =>
+      Math.round(v + (B[i]! - v) * t)
+        .toString(16)
+        .padStart(2, "0"),
+    ).join("")
+  );
+}
+
+const key = String(colour ?? "")
+  .toLowerCase()
+  .split(/\s+/)
+  .find((w) => w in COAT_HEX);
+const [base, mane] = (key ? COAT_HEX[key] : undefined) ?? ["#7d5434", "#2a1c14"];
+const hi = mixHex(base, "#ffffff", 0.24);
+const lo = mixHex(base, "#000000", 0.5);
+const ln = mixHex(base, "#ffffff", 0.5);
+const safeId = seedId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 16) || "horse";
+---
+
+<div class="ph">
+  <svg
+    viewBox="0 0 400 230"
+    preserveAspectRatio="xMidYMid slice"
+    aria-hidden="true"
+  >
+    <defs>
+      <linearGradient id={`${safeId}-s`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f6dcb4"></stop>
+        <stop offset=".55" stop-color="#e7b484"></stop>
+        <stop offset="1" stop-color="#c98e5e"></stop>
+      </linearGradient>
+      <linearGradient id={`${safeId}-g`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#a7a46a"></stop>
+        <stop offset="1" stop-color="#5d6338"></stop>
+      </linearGradient>
+      <linearGradient id={`${safeId}-c`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color={hi}></stop>
+        <stop offset=".55" stop-color={base}></stop>
+        <stop offset="1" stop-color={lo}></stop>
+      </linearGradient>
+      <linearGradient id={`${safeId}-v`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#000" stop-opacity=".22"></stop>
+        <stop offset=".35" stop-color="#000" stop-opacity="0"></stop>
+        <stop offset=".8" stop-color="#000" stop-opacity="0"></stop>
+        <stop offset="1" stop-color="#000" stop-opacity=".18"></stop>
+      </linearGradient>
+      <radialGradient id={`${safeId}-u`} cx=".18" cy=".42" r=".5">
+        <stop offset="0" stop-color="#fff4d6" stop-opacity=".95"></stop>
+        <stop offset="1" stop-color="#fff4d6" stop-opacity="0"></stop>
+      </radialGradient>
+      <filter id={`${safeId}-b`} x="-10%" y="-10%" width="120%" height="120%">
+        <feGaussianBlur stdDeviation="3.5"></feGaussianBlur>
+      </filter>
+      <filter id={`${safeId}-d`}>
+        <feGaussianBlur stdDeviation=".7"></feGaussianBlur>
+      </filter>
+    </defs>
+    <rect width="400" height="230" fill={`url(#${safeId}-s)`}></rect>
+    <rect width="400" height="230" fill={`url(#${safeId}-u)`}></rect>
+    <g filter={`url(#${safeId}-b)`}>
+      <path
+        d="M0 120c30-14 55-10 80-18s50 4 80-6 60 2 95-8 75 6 145-2v60H0z"
+        fill="#7d7a4c"
+        opacity=".75"></path>
+      <path
+        d="M0 140c60-10 120-4 200-8s140 2 200-4v40H0z"
+        fill="#8f8f58"></path>
+      <g stroke="#f1e2c7" stroke-width="3" opacity=".7">
+        <path d="M0 150h400M0 166h400"></path>
+        <path d="M40 140v40M130 140v40M220 140v40"></path>
+      </g>
+    </g>
+    <rect y="160" width="400" height="70" fill={`url(#${safeId}-g)`}></rect>
+    <g filter={`url(#${safeId}-d)`} transform="translate(170 22) scale(2.25)">
+      <path
+        d="M82 104 75 62C72 48 67 38 60 31l3-15-8 9-4-12-4 14C38 33 29 45 21 59c-4 7-5 13-1 16 4 4 11 3 16-1 5-3 10-3 14-1 5 5 5 18 3 31z"
+        fill={`url(#${safeId}-c)`}></path>
+      <path
+        d="M60 31c7 7 12 17 15 31l7 42h-7l-5-42c-2-12-6-21-12-27z"
+        fill={mane}></path>
+      <path
+        d="M47 16c-6 9-15 22-21 37"
+        stroke={ln}
+        stroke-width="1.4"
+        fill="none"
+        opacity=".55"></path>
+      <circle cx="44" cy="44" r="2.6" fill="#120a06"></circle>
+      <circle cx="43.3" cy="43.3" r=".7" fill="#fff" opacity=".7"></circle>
+      <ellipse cx="25" cy="68" rx="2.6" ry="1.7" fill="#120a06" opacity=".7"
+      ></ellipse>
+    </g>
+    <rect width="400" height="230" fill={`url(#${safeId}-v)`}></rect>
+  </svg>
+</div>

@@ -1,0 +1,373 @@
+---
+import { env } from "cloudflare:workers";
+import { createDb } from "@/db/client.ts";
+import {
+  HEIGHT_UNITS,
+  HORSE_SEXES,
+  HORSE_STATUSES,
+} from "@/db/schema/core.ts";
+import AppLayout from "@/layouts/AppLayout.astro";
+import { getHorseDetailForUser, listUserBarns } from "@/lib/queries.ts";
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const horseId = Astro.params.id ?? "";
+const db = createDb(env.DB);
+const detail = await getHorseDetailForUser(db, user.id, horseId);
+
+if (!detail) {
+  return new Response("Not found", { status: 404 });
+}
+if (!detail.permissions.canEditProfile) {
+  return Astro.redirect(`/horses/${horseId}`);
+}
+
+const barns = await listUserBarns(db, user.id);
+const { horse, permissions } = detail;
+
+const COAT_OPTIONS = [
+  "Bay",
+  "Chestnut",
+  "Grey",
+  "Black",
+  "Palomino",
+  "Buckskin",
+  "Dun",
+  "Roan",
+  "Pinto",
+];
+---
+
+<AppLayout title={`Edit ${horse.barnName}`} activeNav="horses">
+  <section class="band">
+    <div class="wrap">
+      <div class="lead">
+        <div>
+          <h1>Edit {horse.barnName}</h1>
+          <p>Update profile details, barn placement, and papers.</p>
+        </div>
+        <a class="btn" href={`/horses/${horse.id}`}>‹ Back to horse</a>
+      </div>
+    </div>
+  </section>
+
+  <main class="wrap" style="max-width: 700px;">
+    <div class="card" style="padding: 20px;">
+      <form id="edit-horse-form" data-horse-id={horse.id} novalidate>
+        <label class="fld" for="e-name">
+          <span>Barn name</span>
+          <input
+            id="e-name"
+            name="barnName"
+            type="text"
+            value={horse.barnName}
+            required
+          />
+        </label>
+
+        <label class="fld" for="e-reg">
+          <span>Registered / show name</span>
+          <input
+            id="e-reg"
+            name="registeredName"
+            type="text"
+            value={horse.registeredName ?? ""}
+          />
+        </label>
+
+        <div class="two" style="gap: 12px;">
+          <label class="fld" for="e-breed">
+            <span>Breed</span>
+            <input
+              id="e-breed"
+              name="breed"
+              type="text"
+              value={horse.breed ?? ""}
+            />
+          </label>
+
+          <label class="fld" for="e-sex">
+            <span>Sex</span>
+            <select id="e-sex" name="sex">
+              <option value="">Not set</option>
+              {
+                HORSE_SEXES.map((s) => (
+                  <option value={s} selected={horse.sex === s}>
+                    {s.charAt(0).toUpperCase() + s.slice(1)}
+                  </option>
+                ))
+              }
+            </select>
+          </label>
+        </div>
+
+        <div class="two" style="gap: 12px;">
+          <label class="fld" for="e-colour">
+            <span>Colour</span>
+            <select id="e-colour" name="colour">
+              <option value="">Not set</option>
+              {
+                horse.colour && !COAT_OPTIONS.includes(horse.colour) && (
+                  <option value={horse.colour} selected>
+                    {horse.colour}
+                  </option>
+                )
+              }
+              {
+                COAT_OPTIONS.map((c) => (
+                  <option value={c} selected={horse.colour === c}>
+                    {c}
+                  </option>
+                ))
+              }
+            </select>
+          </label>
+
+          <label class="fld" for="e-foal">
+            <span>Foal date</span>
+            <input
+              id="e-foal"
+              name="foalDate"
+              type="date"
+              value={horse.foalDate ?? ""}
+            />
+          </label>
+        </div>
+
+        <div class="two" style="gap: 12px;">
+          <label class="fld" for="e-height">
+            <span>Height (e.g. 16.0–16.3 for hh)</span>
+            <input
+              id="e-height"
+              name="heightValue"
+              type="number"
+              step="0.1"
+              inputmode="decimal"
+              value={horse.heightValue ?? ""}
+            />
+          </label>
+
+          <label class="fld" for="e-hunit">
+            <span>Height unit</span>
+            <select id="e-hunit" name="heightUnit">
+              {
+                HEIGHT_UNITS.map((u) => (
+                  <option value={u} selected={horse.heightUnit === u}>
+                    {u}
+                  </option>
+                ))
+              }
+            </select>
+          </label>
+        </div>
+
+        <div class="two" style="gap: 12px;">
+          <label class="fld" for="e-barn">
+            <span>Current barn</span>
+            <select id="e-barn" name="currentBarnId">
+              <option value="" selected={!horse.currentBarnId}>
+                No barn assigned
+              </option>
+              {
+                barns.map((b) => (
+                  <option value={b.id} selected={horse.currentBarnId === b.id}>
+                    {b.name}
+                    {b.facilityName ? ` (${b.facilityName})` : ""}
+                  </option>
+                ))
+              }
+            </select>
+          </label>
+
+          <label class="fld" for="e-status">
+            <span>Status</span>
+            <select id="e-status" name="status">
+              {
+                HORSE_STATUSES.map((st) => (
+                  <option value={st} selected={horse.status === st}>
+                    {st.charAt(0).toUpperCase() + st.slice(1)}
+                  </option>
+                ))
+              }
+            </select>
+          </label>
+        </div>
+
+        <h3 id="papers" style="margin: 20px 0 10px;">Papers details</h3>
+
+        <label class="fld" for="e-markings">
+          <span>Markings</span>
+          <textarea id="e-markings" name="markings">{horse.markings ?? ""}</textarea>
+        </label>
+
+        <div class="two" style="gap: 12px;">
+          <label class="fld" for="e-imp-from">
+            <span>Imported from</span>
+            <input
+              id="e-imp-from"
+              name="importFrom"
+              type="text"
+              value={horse.importFrom ?? ""}
+            />
+          </label>
+
+          <label class="fld" for="e-imp-date">
+            <span>Import date</span>
+            <input
+              id="e-imp-date"
+              name="importDate"
+              type="date"
+              value={horse.importDate ?? ""}
+            />
+          </label>
+        </div>
+
+        <label class="fld" for="e-imp-notes">
+          <span>Import notes</span>
+          <textarea id="e-imp-notes" name="importNotes">{horse.importNotes ?? ""}</textarea>
+        </label>
+
+        <label class="fld" for="e-coggins">
+          <span>Latest Coggins date</span>
+          <input
+            id="e-coggins"
+            name="cogginsDate"
+            type="date"
+            value={horse.cogginsDate ?? ""}
+          />
+        </label>
+
+        <div class="acts" style="margin-top: 20px;">
+          {
+            permissions.canTransferOrDelete ? (
+              <button class="btn del" type="button" id="delete-horse-btn">
+                Delete horse
+              </button>
+            ) : (
+              <span></span>
+            )
+          }
+          <div>
+            <a class="btn" href={`/horses/${horse.id}`}>Cancel</a>
+            <button class="btn pri" type="submit" id="save-horse-btn">
+              Save changes
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById(
+      "edit-horse-form",
+    ) as HTMLFormElement | null;
+    const saveBtn = document.getElementById(
+      "save-horse-btn",
+    ) as HTMLButtonElement | null;
+    const delBtn = document.getElementById(
+      "delete-horse-btn",
+    ) as HTMLButtonElement | null;
+
+    const showErr = (msg: string) => {
+      window.sfToast?.(msg, { variant: "error" });
+    };
+
+    form?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!saveBtn) return;
+
+      const fd = new FormData(form);
+      const barnName = String(fd.get("barnName") ?? "").trim();
+      if (!barnName) {
+        showErr("Barn name is required.");
+        return;
+      }
+
+      const heightRaw = String(fd.get("heightValue") ?? "").trim();
+      const heightValue = heightRaw === "" ? null : Number(heightRaw);
+      const heightUnit = String(fd.get("heightUnit") ?? "hh");
+      const horseId = form.dataset.horseId;
+
+      if (heightValue !== null && heightUnit === "hh") {
+        const frac = Number(heightValue.toFixed(4)).toString().split(".")[1] ?? "0";
+        if (!["0", "1", "2", "3"].includes(frac)) {
+          showErr(
+            "Height in hands (hh) only allows .0, .1, .2, or .3 (4 inches rolls over to the next hand).",
+          );
+          return;
+        }
+      }
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Saving…";
+
+      try {
+        const res = await fetch(`/api/v1/horses/${horseId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            barnName,
+            registeredName: String(fd.get("registeredName") ?? ""),
+            breed: String(fd.get("breed") ?? ""),
+            sex: String(fd.get("sex") ?? "") || null,
+            colour: String(fd.get("colour") ?? ""),
+            foalDate: String(fd.get("foalDate") ?? ""),
+            heightValue: Number.isFinite(heightValue) ? heightValue : null,
+            heightUnit: String(fd.get("heightUnit") ?? "hh"),
+            currentBarnId: String(fd.get("currentBarnId") ?? "") || null,
+            status: String(fd.get("status") ?? "active"),
+            markings: String(fd.get("markings") ?? ""),
+            importFrom: String(fd.get("importFrom") ?? ""),
+            importDate: String(fd.get("importDate") ?? ""),
+            importNotes: String(fd.get("importNotes") ?? ""),
+            cogginsDate: String(fd.get("cogginsDate") ?? ""),
+          }),
+        });
+
+        if (!res.ok) {
+          const payload = (await res.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          showErr(payload?.error ?? "Could not update horse.");
+          saveBtn.disabled = false;
+          saveBtn.textContent = "Save changes";
+          return;
+        }
+
+        window.sfQueueToast?.("Changes saved.", "success");
+        window.location.href = `/horses/${horseId}`;
+      } catch {
+        showErr("Network error. Please try again.");
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Save changes";
+      }
+    });
+
+    let armed = false;
+    delBtn?.addEventListener("click", async () => {
+      if (!form) return;
+      if (!armed) {
+        armed = true;
+        delBtn.textContent = "Tap again to delete";
+        return;
+      }
+      delBtn.disabled = true;
+      const res = await fetch(`/api/v1/horses/${form.dataset.horseId}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      if (res.ok) {
+        window.sfQueueToast?.("Horse deleted.", "success");
+        window.location.href = "/";
+      } else {
+        showErr("Could not delete horse.");
+        delBtn.disabled = false;
+        armed = false;
+        delBtn.textContent = "Delete horse";
+      }
+    });
+  </script>
+</AppLayout>

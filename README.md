@@ -69,20 +69,38 @@ Requires **Node.js 26+** and `npm`.
 # 1. Install exact locked dependencies
 npm ci
 
-# 2. Configure local Worker secrets (never commit .dev.vars)
-cp .dev.vars.example .dev.vars
+# 2. Generate local Worker secrets (creates gitignored .dev.vars if missing)
+npm run dev:init
 
 # 3. Apply D1 migrations locally
 npm run db:migrate:local
 
-# 4. Start local dev server
+# 4. (Optional) Seed fictional multi-role test data
+npm run db:seed:local
+
+# 5. Start local dev server
 npm run dev
 ```
+
+### Seeded Local Test Accounts (`npm run db:seed:local`)
+
+All seeded local accounts use fictional data and the password `Stablefolio123!`:
+
+| Email | Role | What it tests |
+| --- | --- | --- |
+| `admin@stablefolio.test` | Platform Admin | Site-wide `/admin` dashboard & role management |
+| `owner@stablefolio.test` | Horse Owner | Owns Juniper, Moose & Pip; encrypted Papers & ID; manages 2 minor riders |
+| `rider1@stablefolio.test` | Minor Rider | Managed by owner; rides Juniper (with override to view USEF/microchip) |
+| `rider2@stablefolio.test` | Minor Rider | Managed by owner; rides Moose (default rider — sensitive IDs restricted) |
+| `trainer@stablefolio.test` | Trainer | North Show Barn only (isolated from South Training Barn & Home Barn) |
+| `facility@stablefolio.test` | Facility Owner | Manages Maple Ridge Equestrian Center (2 barns) |
+| `lease@stablefolio.test` | Lease Rider | Leases Pip (rider rights only, cannot edit/delete) |
 
 ## Common Commands
 
 | Command | Description |
 | --- | --- |
+| `npm run dev:init` | Generate gitignored `.dev.vars` with random local keys (no-op if present) |
 | `npm run dev` | Run locally with `cf dev` (local D1 & R2) |
 | `npm run build` | Production build via `cf build` |
 | `npm run check` | Run `astro check` and `tsc --noEmit` |
@@ -90,4 +108,5 @@ npm run dev
 | `npm run cf:types` | Regenerate `.cloudflare/types/index.d.ts` after changing bindings |
 | `npm run db:generate -- --name <name>` | Generate a new Drizzle SQL migration in `migrations/` |
 | `npm run db:migrate:local` | Apply pending migrations to local D1 |
+| `npm run db:seed:local` | Seed idempotent fictional test users, facility, barns, horses & IDs locally |
 | `npm run deploy` | Deploy to Cloudflare Workers via `cf deploy` |

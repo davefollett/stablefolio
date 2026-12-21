@@ -1,0 +1,158 @@
+/* Base reset, typography, layout primitives, and accessibility helpers */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: var(--t-b) / 1.45 var(--sys);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Safe-area backdrop for notched phones */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--color-bg);
+  z-index: 6;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.wrap {
+  max-width: var(--wrap-max);
+  margin: 0 auto;
+  padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px));
+  padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px));
+}
+
+.band {
+  background: var(--color-bg);
+  padding-block: 0 8px;
+}
+
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding-block: 24px 18px;
+}
+
+.lead h1 {
+  font-size: clamp(32px, 5vw, 42px);
+}
+
+.lead p {
+  margin: 6px 0 0;
+  color: var(--color-text-muted);
+  max-width: 56ch;
+}
+
+main.wrap,
+.main {
+  padding-block: 24px 48px;
+}
+
+.sec {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.sec > div:first-child {
+  flex: 1 1 220px;
+}
+
+.sec h2 {
+  font-size: var(--t-h2);
+}
+
+.sec p {
+  margin: 3px 0 0;
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 14px;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+@media (max-width: 820px) {
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 420px) {
+  .lead {
+    padding-block: 18px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hcard {
+    transition: none;
+  }
+}

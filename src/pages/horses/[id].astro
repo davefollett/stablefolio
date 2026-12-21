@@ -1,0 +1,664 @@
+---
+import { env } from "cloudflare:workers";
+import HorsePlaceholder from "@/components/HorsePlaceholder.astro";
+import { createDb } from "@/db/client.ts";
+import { IDENTIFIER_TYPES } from "@/db/schema/security.ts";
+import AppLayout from "@/layouts/AppLayout.astro";
+import { getHorseDetailForUser } from "@/lib/queries.ts";
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const horseId = Astro.params.id ?? "";
+const db = createDb(env.DB);
+const detail = await getHorseDetailForUser(db, user.id, horseId);
+
+if (!detail) {
+  return new Response("Not found", { status: 404 });
+}
+
+const { horse, currentBarn, placements, permissions } = detail;
+const activeTab = Astro.url.searchParams.get("tab") ?? "overview";
+
+const TABS = [
+  { key: "overview", label: "Overview" },
+  { key: "papers", label: "Papers & ID" },
+  { key: "sizes", label: "Sizes" },
+  { key: "blankets", label: "Blankets" },
+  { key: "gear", label: "Gear" },
+  { key: "health", label: "Health" },
+  { key: "supps", label: "Supplements" },
+  { key: "stats", label: "Stats" },
+  { key: "shows", label: "Shows" },
+];
+
+const ID_TYPE_LABELS: Record<(typeof IDENTIFIER_TYPES)[number], string> = {
+  microchip: "Microchip",
+  usef: "USEF number",
+  breed_registry: "Breed registry",
+  fei: "FEI",
+  ushja: "USHJA",
+  state_association: "State association",
+  passport: "Passport",
+  other: "Other",
+};
+
+function fmtDate(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+const sexLabel = horse.sex
+  ? horse.sex.charAt(0).toUpperCase() + horse.sex.slice(1)
+  : "";
+const subLine = [
+  horse.registeredName,
+  [horse.colour, horse.breed].filter(Boolean).join(" "),
+]
+  .filter(Boolean)
+  .join(" · ");
+---
+
+<AppLayout title={horse.barnName} activeNav="horses">
+  <section class="hero">
+    <HorsePlaceholder colour={horse.colour} seedId={horse.id} />
+    <div class="wrap herobtns">
+      <a class="pillbtn" href="/">‹ All horses</a>
+      {
+        permissions.canEditProfile && (
+          <a class="pillbtn" href={`/horses/${horse.id}/edit`}>Edit</a>
+        )
+      }
+    </div>
+  </section>
+
+  <div class="wrap">
+    <div class="idc">
+      <h1>{horse.barnName}</h1>
+      {subLine && <div class="sub">{subLine}</div>}
+      <div class="facts">
+        <div class="fact">
+          <b>
+            {
+              horse.heightValue ? (
+                `${horse.heightValue} ${horse.heightUnit}`
+              ) : permissions.canEditProfile ? (
+                <a class="addf" href={`/horses/${horse.id}/edit`}>Add</a>
+              ) : (
+                "–"
+              )
+            }
+          </b>
+          <span>Height</span>
+        </div>
+
+        <div class="fact">
+          <b>
+            {
+              horse.foalDate
+                ? fmtDate(horse.foalDate)
+                : horse.foalYear
+                  ? String(horse.foalYear)
+                  : "–"
+            }
+          </b>
+          <span>Foaled</span>
+        </div>
+
+        <div class="fact">
+          <b>{sexLabel || "–"}</b>
+          <span>Sex</span>
+        </div>
+
+        <div class="fact">
+          <b>
+            {
+              currentBarn ? (
+                currentBarn.name
+              ) : permissions.canEditProfile ? (
+                <a class="addf" href={`/horses/${horse.id}/edit`}>Assign</a>
+              ) : (
+                "–"
+              )
+            }
+          </b>
+          <span>
+            {currentBarn?.facilityName ? currentBarn.facilityName : "Barn"}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="tabs" aria-label="Horse records">
+    <div class="wrap" role="tablist">
+      {
+        TABS.map((t) => (
+          <a
+            class="tab"
+            role="tab"
+            href={`/horses/${horse.id}?tab=${t.key}`}
+            aria-selected={activeTab === t.key ? "true" : "false"}
+          >
+            {t.label}
+          </a>
+        ))
+      }
+    </div>
+  </nav>
+
+  <main class="wrap">
+    {
+      activeTab === "overview" && (
+        <div class="two">
+          <div>
+            <div class="sec">
+              <div>
+                <h2>Daily care</h2>
+                <p>Feed and exercise routine for {horse.barnName}.</p>
+              </div>
+              {permissions.canEditCare && (
+                <button
+                  class="btn sm"
+                  type="button"
+                  id="toggle-care-btn"
+                >
+                  Edit care
+                </button>
+              )}
+            </div>
+
+            <div id="care-view">
+              <div class="note">
+                <b>Feed</b>
+                {horse.feedNotes || "Not set"}
+              </div>
+              <div class="note">
+                <b>Exercise</b>
+                {horse.exerciseNotes || "Not set"}
+              </div>
+            </div>
+
+            {permissions.canEditCare && (
+              <form
+                id="care-form"
+                class="card"
+                data-horse-id={horse.id}
+                hidden
+              >
+                <label class="fld" for="care-feed">
+                  <span>Feed</span>
+                  <textarea id="care-feed" name="feedNotes">{horse.feedNotes ?? ""}</textarea>
+                </label>
+                <label class="fld" for="care-ex">
+                  <span>Exercise</span>
+                  <textarea id="care-ex" name="exerciseNotes">{horse.exerciseNotes ?? ""}</textarea>
+                </label>
+                <div class="acts">
+                  <span></span>
+                  <div>
+                    <button class="btn sm" type="button" id="cancel-care-btn">
+                      Cancel
+                    </button>
+                    <button class="btn sm pri" type="submit" id="save-care-btn">
+                      Save
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+          </div>
+
+          <aside class="card">
+            <h3 style="margin-bottom: 8px;">Barn history</h3>
+            {placements.length > 0 ? (
+              <ul class="list">
+                {placements.map((p) => (
+                  <li class="row">
+                    <div>
+                      <div class="t">{p.barnNameSnapshot}</div>
+                      <div class="s">
+                        Arrived {fmtDate(p.arrivedOn)}
+                        {p.departedOn ? ` · Left ${fmtDate(p.departedOn)}` : ""}
+                      </div>
+                    </div>
+                    <div class="r">
+                      {!p.departedOn && <span class="pill ok">Current</span>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="s" style="margin: 0;">
+                Not assigned to a barn yet.
+              </p>
+            )}
+
+            <h3 style="margin: 20px 0 6px;">Status &amp; access</h3>
+            <div class="pills">
+              <span class="pill ok">
+                Status: {horse.status.charAt(0).toUpperCase() + horse.status.slice(1)}
+              </span>
+              {permissions.isOwner && <span class="pill ok">Owner</span>}
+            </div>
+          </aside>
+        </div>
+      )
+    }
+
+    {
+      activeTab === "papers" && (
+        <div class="two">
+          <div>
+            <div class="sec">
+              <div>
+                <h2>Papers and ID</h2>
+                <p>
+                  Details you get asked for at shows, vets, and borders.
+                </p>
+              </div>
+              {permissions.canEditProfile && (
+                <a class="btn sm" href={`/horses/${horse.id}/edit#papers`}>
+                  Edit papers
+                </a>
+              )}
+            </div>
+
+            <ul class="list">
+              <li class="row">
+                <div>
+                  <div class="s">Registered name</div>
+                  <div class="t">{horse.registeredName || "Not set"}</div>
+                </div>
+              </li>
+              <li class="row">
+                <div>
+                  <div class="s">Foal date</div>
+                  <div class="t">
+                    {horse.foalDate
+                      ? fmtDate(horse.foalDate)
+                      : horse.foalYear
+                        ? String(horse.foalYear)
+                        : "Not set"}
+                  </div>
+                </div>
+              </li>
+              <li class="row">
+                <div>
+                  <div class="s">Breed &amp; colour</div>
+                  <div class="t">
+                    {[horse.breed, horse.colour].filter(Boolean).join(" · ") ||
+                      "Not set"}
+                  </div>
+                </div>
+              </li>
+              <li class="row">
+                <div>
+                  <div class="s">Markings</div>
+                  <div class="t">{horse.markings || "Not set"}</div>
+                </div>
+              </li>
+              <li class="row">
+                <div>
+                  <div class="s">Import</div>
+                  <div class="t">
+                    {[
+                      horse.importFrom ? `From ${horse.importFrom}` : "",
+                      horse.importDate ? fmtDate(horse.importDate) : "",
+                      horse.importNotes ?? "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "Not set"}
+                  </div>
+                </div>
+              </li>
+              <li class="row">
+                <div>
+                  <div class="s">Latest Coggins</div>
+                  <div class="t">
+                    {horse.cogginsDate ? fmtDate(horse.cogginsDate) : "Not set"}
+                  </div>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <aside class="card">
+            <h3 style="margin-bottom: 4px;">Encrypted IDs &amp; registries</h3>
+            <p class="s" style="margin: 0 0 12px;">
+              Microchip, USEF, and breed registry numbers are encrypted at rest
+              and restricted to owners and authorized roles.
+            </p>
+
+            {permissions.canViewSensitiveIds ? (
+              <div
+                id="ids-panel"
+                data-horse-id={horse.id}
+                data-can-edit={permissions.canEditSensitiveIds ? "true" : "false"}
+              >
+                <div id="ids-status" class="s">Loading encrypted IDs…</div>
+                <ul class="list" id="ids-list" hidden />
+
+                {permissions.canEditSensitiveIds && (
+                  <form id="add-id-form" style="margin-top: 16px;" novalidate>
+                    <h3 style="margin: 0 0 10px;">Add identifier</h3>
+                    <label class="fld" for="id-type">
+                      <span>Type</span>
+                      <select id="id-type" name="identifierType">
+                        {IDENTIFIER_TYPES.map((t) => (
+                          <option value={t}>{ID_TYPE_LABELS[t]}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label class="fld" for="id-val">
+                      <span>Number / ID</span>
+                      <input
+                        id="id-val"
+                        name="value"
+                        type="text"
+                        required
+                        autocomplete="off"
+                      />
+                    </label>
+                    <label class="fld" for="id-auth">
+                      <span>Registry / organization (optional)</span>
+                      <input
+                        id="id-auth"
+                        name="authorityName"
+                        type="text"
+                        placeholder="USEF, Oldenburg, MHJA..."
+                      />
+                    </label>
+                    <label class="fld" for="id-tier">
+                      <span>Membership tier (optional)</span>
+                      <input
+                        id="id-tier"
+                        name="membershipTier"
+                        type="text"
+                        placeholder="Life, Annual..."
+                      />
+                    </label>
+                    <div class="acts">
+                      <span></span>
+                      <button class="btn sm pri" type="submit" id="id-submit">
+                        Encrypt &amp; save
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            ) : (
+              <div class="note" style="background: var(--color-surface-elevated);">
+                <b>Restricted</b>
+                Only horse owners and barn admins (or riders explicitly granted
+                ID access) can view microchip, USEF, and registry numbers.
+              </div>
+            )}
+          </aside>
+        </div>
+      )
+    }
+
+    {
+      activeTab !== "overview" && activeTab !== "papers" && (
+        <div class="empty">
+          The <strong>{TABS.find((t) => t.key === activeTab)?.label ?? activeTab}</strong>{" "}
+          module is up next as we add feature slices.
+        </div>
+      )
+    }
+  </main>
+
+  <script>
+    // Inline care notes editor
+    const toggleCareBtn = document.getElementById("toggle-care-btn");
+    const cancelCareBtn = document.getElementById("cancel-care-btn");
+    const careView = document.getElementById("care-view");
+    const careForm = document.getElementById(
+      "care-form",
+    ) as HTMLFormElement | null;
+    const saveCareBtn = document.getElementById(
+      "save-care-btn",
+    ) as HTMLButtonElement | null;
+
+    toggleCareBtn?.addEventListener("click", () => {
+      if (careView && careForm) {
+        careView.hidden = true;
+        careForm.hidden = false;
+      }
+    });
+
+    cancelCareBtn?.addEventListener("click", () => {
+      if (careView && careForm) {
+        careForm.hidden = true;
+        careView.hidden = false;
+      }
+    });
+
+    careForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!saveCareBtn) return;
+      saveCareBtn.disabled = true;
+      saveCareBtn.textContent = "Saving…";
+
+      const fd = new FormData(careForm);
+      const horseId = careForm.dataset.horseId;
+      try {
+        const res = await fetch(`/api/v1/horses/${horseId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            feedNotes: String(fd.get("feedNotes") ?? ""),
+            exerciseNotes: String(fd.get("exerciseNotes") ?? ""),
+          }),
+        });
+        if (!res.ok) {
+          const payload = (await res.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          window.sfToast?.(payload?.error ?? "Could not save care notes.", {
+            variant: "error",
+          });
+          saveCareBtn.disabled = false;
+          saveCareBtn.textContent = "Save";
+          return;
+        }
+        window.sfQueueToast?.("Care notes saved.", "success");
+        window.location.reload();
+      } catch {
+        window.sfToast?.("Network error. Please try again.", {
+          variant: "error",
+        });
+        saveCareBtn.disabled = false;
+        saveCareBtn.textContent = "Save";
+      }
+    });
+
+    // Encrypted identifiers panel (fetched authenticated via API)
+    const idsPanel = document.getElementById("ids-panel");
+    const idsStatus = document.getElementById("ids-status");
+    const idsList = document.getElementById("ids-list");
+
+    const TYPE_NAMES: Record<string, string> = {
+      microchip: "Microchip",
+      usef: "USEF number",
+      breed_registry: "Breed registry",
+      fei: "FEI",
+      ushja: "USHJA",
+      state_association: "State association",
+      passport: "Passport",
+      other: "Other",
+    };
+
+    async function loadIdentifiers() {
+      if (!idsPanel || !idsStatus || !idsList) return;
+      const horseId = idsPanel.dataset.horseId;
+      const canEdit = idsPanel.dataset.canEdit === "true";
+
+      try {
+        const res = await fetch(`/api/v1/horses/${horseId}/identifiers`, {
+          credentials: "same-origin",
+        });
+        const payload = (await res.json().catch(() => null)) as {
+          identifiers?: Array<{
+            id: string;
+            identifierType: string;
+            authorityName: string | null;
+            membershipTier: string | null;
+            value: string;
+          }>;
+          error?: string;
+        } | null;
+
+        if (!res.ok) {
+          idsStatus.textContent =
+            payload?.error ?? "Unable to load identifiers.";
+          return;
+        }
+
+        const items = payload?.identifiers ?? [];
+        if (items.length === 0) {
+          idsStatus.textContent = "No encrypted IDs saved yet.";
+          idsList.hidden = true;
+          return;
+        }
+
+        idsStatus.textContent = "";
+        idsList.innerHTML = "";
+        for (const item of items) {
+          const li = document.createElement("li");
+          li.className = "row";
+
+          const left = document.createElement("div");
+          const label = document.createElement("div");
+          label.className = "s";
+          label.textContent = [
+            TYPE_NAMES[item.identifierType] ?? item.identifierType,
+            item.authorityName,
+            item.membershipTier,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+
+          const val = document.createElement("div");
+          val.className = "t";
+          val.style.fontFamily = "var(--mono)";
+          val.textContent = item.value;
+
+          left.appendChild(label);
+          left.appendChild(val);
+          li.appendChild(left);
+
+          if (canEdit) {
+            const right = document.createElement("div");
+            right.className = "r";
+            const del = document.createElement("button");
+            del.type = "button";
+            del.className = "btn sm del";
+            del.textContent = "Remove";
+            del.addEventListener("click", async () => {
+              del.disabled = true;
+              const delRes = await fetch(
+                `/api/v1/horses/${horseId}/identifiers/${item.id}`,
+                { method: "DELETE", credentials: "same-origin" },
+              );
+              if (delRes.ok) {
+                window.sfToast?.("Identifier removed.", { variant: "success" });
+                loadIdentifiers();
+              } else {
+                window.sfToast?.("Could not remove identifier.", {
+                  variant: "error",
+                });
+                del.disabled = false;
+              }
+            });
+            right.appendChild(del);
+            li.appendChild(right);
+          }
+
+          idsList.appendChild(li);
+        }
+        idsList.hidden = false;
+      } catch {
+        idsStatus.textContent = "Network error loading identifiers.";
+      }
+    }
+
+    if (idsPanel) {
+      loadIdentifiers();
+    }
+
+    const addIdForm = document.getElementById(
+      "add-id-form",
+    ) as HTMLFormElement | null;
+    const idSubmit = document.getElementById(
+      "id-submit",
+    ) as HTMLButtonElement | null;
+
+    addIdForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!idsPanel || !idSubmit) return;
+
+      const fd = new FormData(addIdForm);
+      const value = String(fd.get("value") ?? "").trim();
+      if (!value) {
+        window.sfToast?.("Enter the identifier number.", { variant: "error" });
+        return;
+      }
+
+      idSubmit.disabled = true;
+      idSubmit.textContent = "Encrypting…";
+
+      try {
+        const res = await fetch(
+          `/api/v1/horses/${idsPanel.dataset.horseId}/identifiers`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({
+              identifierType: String(fd.get("identifierType") ?? "other"),
+              value,
+              authorityName:
+                String(fd.get("authorityName") ?? "").trim() || null,
+              membershipTier:
+                String(fd.get("membershipTier") ?? "").trim() || null,
+            }),
+          },
+        );
+        const payload = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        if (!res.ok) {
+          window.sfToast?.(payload?.error ?? "Could not save identifier.", {
+            variant: "error",
+          });
+          idSubmit.disabled = false;
+          idSubmit.textContent = "Encrypt & save";
+          return;
+        }
+        addIdForm.reset();
+        idSubmit.disabled = false;
+        idSubmit.textContent = "Encrypt & save";
+        window.sfToast?.("Identifier encrypted and saved.", {
+          variant: "success",
+        });
+        await loadIdentifiers();
+      } catch {
+        window.sfToast?.("Network error. Please try again.", {
+          variant: "error",
+        });
+        idSubmit.disabled = false;
+        idSubmit.textContent = "Encrypt & save";
+      }
+    });
+  </script>
+</AppLayout>

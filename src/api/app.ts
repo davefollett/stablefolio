@@ -3,17 +3,48 @@ import { Hono } from "hono";
 import { createDb } from "@/db/client.ts";
 import { users } from "@/db/schema/auth.ts";
 import { createAuth } from "@/lib/auth.ts";
+import { adminRoutes } from "./routes/admin.ts";
+import { barnsRoutes } from "./routes/barns.ts";
+import { horsesRoutes } from "./routes/horses.ts";
+import { identifiersRoutes } from "./routes/identifiers.ts";
+import type { ApiHonoEnv, SessionUser } from "./types.ts";
 
-type SessionUser = {
-  id: string;
-  email: string;
-  name: string;
-};
+export interface CreateApiAppOptions {
+  /**
+   * Optional session resolver hook used in unit/integration tests.
+   * Defaults to Better Auth cookie/header session verification.
+   */
+  resolveSession?: (request: Request, env: Env) => Promise<SessionUser | null>;
+}
 
-export function createApiApp(env: Env) {
-  const app = new Hono<{ Variables: { env: Env; user: SessionUser | null } }>().basePath("/api");
+async function defaultResolveSession(
+  request: Request,
+  env: Env,
+): Promise<SessionUser | null> {
+  const auth = createAuth(env);
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session?.user) return null;
 
-  // Attach request-scoped Cloudflare Worker bindings
+  const db = createDb(env.DB);
+  const [dbUser] = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      primaryRole: users.primaryRole,
+      systemRole: users.systemRole,
+    })
+    .from(users)
+    .where(eq(users.id, session.user.id))
+    .limit(1);
+
+  return dbUser ?? null;
+}
+
+export function createApiApp(env: Env, options?: CreateApiAppOptions) {
+  const resolveSession = options?.resolveSession ?? defaultResolveSession;
+  const app = new Hono<ApiHonoEnv>().basePath("/api");
+
   app.use("*", async (c, next) => {
     c.set("env", env);
     c.set("user", null);
@@ -25,7 +56,7 @@ export function createApiApp(env: Env) {
     return c.json({ ok: true, service: "stablefolio" });
   });
 
-  // Better Auth routes (/api/auth/*)
+  // Better Auth endpoints (/api/auth/*)
   app.on(["GET", "POST"], "/auth/*", (c) => {
     const auth = createAuth(c.get("env"));
     return auth.handler(c.req.raw);
@@ -33,20 +64,11 @@ export function createApiApp(env: Env) {
 
   // Strict session guard for all /api/v1/* routes (no RLS in D1)
   app.use("/v1/*", async (c, next) => {
-    const auth = createAuth(c.get("env"));
-    const session = await auth.api.getSession({
-      headers: c.req.raw.headers,
-    });
-
-    if (!session?.user) {
+    const user = await resolveSession(c.req.raw, c.get("env"));
+    if (!user) {
       return c.json({ error: "Unauthorized" }, 401);
     }
-
-    c.set("user", {
-      id: session.user.id,
-      email: session.user.email,
-      name: session.user.name,
-    });
+    c.set("user", user);
     await next();
   });
 
@@ -63,6 +85,8 @@ export function createApiApp(env: Env) {
         phone: users.phone,
         timezone: users.timezone,
         unitSystem: users.unitSystem,
+        primaryRole: users.primaryRole,
+        systemRole: users.systemRole,
         managedByUserId: users.managedByUserId,
       })
       .from(users)
@@ -83,6 +107,12 @@ export function createApiApp(env: Env) {
       managedAccounts,
     });
   });
+
+  // Domain routes under /api/v1
+  app.route("/v1", barnsRoutes);
+  app.route("/v1", horsesRoutes);
+  app.route("/v1", identifiersRoutes);
+  app.route("/v1/admin", adminRoutes);
 
   return app;
 }

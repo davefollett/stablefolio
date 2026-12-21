@@ -9,6 +9,19 @@ import {
 export const UNIT_SYSTEMS = ["imperial", "metric"] as const;
 export type UnitSystem = (typeof UNIT_SYSTEMS)[number];
 
+export const PRIMARY_ROLES = [
+  "horse_owner",
+  "barn_owner",
+  "facility_owner",
+  "trainer",
+  "rider",
+  "provider",
+] as const;
+export type PrimaryRole = (typeof PRIMARY_ROLES)[number];
+
+export const SYSTEM_ROLES = ["user", "admin"] as const;
+export type SystemRole = (typeof SYSTEM_ROLES)[number];
+
 /**
  * Better Auth core tables + Stablefolio profile & parent-managed minor support.
  * Table names match Better Auth's Drizzle adapter defaults (singular) or explicit mapping.
@@ -28,6 +41,16 @@ export const users = sqliteTable(
     unitSystem: text("unit_system", { enum: UNIT_SYSTEMS })
       .notNull()
       .default("imperial"),
+    primaryRole: text("primary_role", { enum: PRIMARY_ROLES })
+      .notNull()
+      .default("horse_owner"),
+    /**
+     * Platform-level role. NEVER settable from public signup; defaults to "user".
+     * Only "admin" users may access /admin and /api/v1/admin/*.
+     */
+    systemRole: text("system_role", { enum: SYSTEM_ROLES })
+      .notNull()
+      .default("user"),
     smsOptInAt: integer("sms_opt_in_at", { mode: "timestamp_ms" }),
     /**
      * Optional parent/guardian link for minor riders with their own login.

@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "dev:init": "node scripts/dev-init.mjs",
     "dev": "cf dev",
     "build": "cf build",
     "deploy": "cf deploy",
@@ -12,6 +13,7 @@
     "cf:types": "cf workers types",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local",
+    "db:seed:local": "node scripts/seed-local.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },
