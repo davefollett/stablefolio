@@ -1,0 +1,33 @@
+{
+  "name": "stablefolio",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "preview": "astro preview",
+    "check": "astro check && tsc --noEmit",
+    "cf:types": "cf workers types",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^15.0.0",
+    "astro": "^7.5.2",
+    "better-auth": "^1.7.31",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.3",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.6",
+    "cf": "^1.2.0",
+    "drizzle-kit": "^0.31.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}

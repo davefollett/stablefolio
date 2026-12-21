@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build & Cloudflare output
+dist/
+.astro/
+.cloudflare/
+.wrangler/
+
+# Local secrets & environment variables (NEVER commit secrets)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Private real horse test data (NEVER commit)
+*.real.json
+data/private/
+
+# OS & editor files
+.DS_Store
+*.log

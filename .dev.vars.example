@@ -1,0 +1,15 @@
+# Copy to .dev.vars for local development. NEVER commit .dev.vars.
+
+# Better Auth secret (generate with: openssl rand -base64 32)
+BETTER_AUTH_SECRET="replace-with-32-byte-random-secret"
+
+# Public base URL used by Better Auth callbacks/cookies
+BETTER_AUTH_URL="http://localhost:4321"
+
+# 32-byte (256-bit) base64 AES-GCM key for encrypting horse_identifiers (microchip, USEF, registry)
+# Generate with: openssl rand -base64 32
+IDENTIFIER_ENCRYPTION_KEY_V1="replace-with-32-byte-base64-aes-256-key"
+
+# Optional separate 32-byte base64 HMAC key for blind-indexing encrypted identifiers
+# Generate with: openssl rand -base64 32
+IDENTIFIER_HMAC_KEY="replace-with-32-byte-base64-hmac-key"
