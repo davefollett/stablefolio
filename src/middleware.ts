@@ -21,7 +21,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // Load Better Auth session + live user roles from D1
   if (env.DB && env.BETTER_AUTH_SECRET) {
     try {
-      const auth = createAuth(env);
+      const auth = createAuth(env, context.request.url);
       const session = await auth.api.getSession({
         headers: context.request.headers,
       });

@@ -14,20 +14,75 @@ export interface AuthEnv {
   DB: D1Database;
   BETTER_AUTH_SECRET: string;
   BETTER_AUTH_URL: string;
+  APP_ENV?: string;
 }
 
 const VALID_PRIMARY_ROLES = new Set<string>(PRIMARY_ROLES);
+
+function isAllowedDynamicOrigin(url: URL, appEnv: string | undefined): boolean {
+  if (url.protocol === "https:" && url.hostname.endsWith(".workers.dev")) {
+    return true;
+  }
+  if (
+    appEnv === "development" &&
+    url.protocol === "http:" &&
+    (url.hostname === "localhost" || url.hostname === "127.0.0.1")
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function resolveAuthBaseUrl(
+  env: Pick<AuthEnv, "BETTER_AUTH_URL" | "APP_ENV">,
+  requestUrl?: string,
+): { baseURL: string; trustedOrigins: string[] } {
+  const configured = env.BETTER_AUTH_URL?.trim();
+  if (configured) {
+    const trusted = [configured];
+    if (env.APP_ENV === "preview") {
+      trusted.push("https://*.workers.dev");
+    }
+    return { baseURL: configured, trustedOrigins: trusted };
+  }
+
+  if (requestUrl) {
+    try {
+      const parsed = new URL(requestUrl);
+      if (isAllowedDynamicOrigin(parsed, env.APP_ENV)) {
+        const origin = parsed.origin;
+        const trusted =
+          env.APP_ENV === "preview"
+            ? [origin, "https://*.workers.dev"]
+            : [origin];
+        return { baseURL: origin, trustedOrigins: trusted };
+      }
+    } catch {
+      // Fall through to safe default
+    }
+  }
+
+  return {
+    baseURL: "http://localhost:4321",
+    trustedOrigins:
+      env.APP_ENV === "preview"
+        ? ["https://*.workers.dev"]
+        : ["http://localhost:4321"],
+  };
+}
 
 /**
  * Instantiates Better Auth per request using Cloudflare Worker bindings.
  * Never cache a Better Auth instance across requests in Cloudflare Workers.
  */
-export function createAuth(env: AuthEnv) {
+export function createAuth(env: AuthEnv, requestUrl?: string) {
   const db = createDb(env.DB);
+  const { baseURL, trustedOrigins } = resolveAuthBaseUrl(env, requestUrl);
 
   return betterAuth({
     secret: env.BETTER_AUTH_SECRET,
-    baseURL: env.BETTER_AUTH_URL,
+    baseURL,
+    trustedOrigins,
     basePath: "/api/auth",
     database: drizzleAdapter(db, {
       provider: "sqlite",

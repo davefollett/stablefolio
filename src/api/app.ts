@@ -21,7 +21,7 @@ async function defaultResolveSession(
   request: Request,
   env: Env,
 ): Promise<SessionUser | null> {
-  const auth = createAuth(env);
+  const auth = createAuth(env, request.url);
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) return null;
 
@@ -58,7 +58,7 @@ export function createApiApp(env: Env, options?: CreateApiAppOptions) {
 
   // Better Auth endpoints (/api/auth/*)
   app.on(["GET", "POST"], "/auth/*", (c) => {
-    const auth = createAuth(c.get("env"));
+    const auth = createAuth(c.get("env"), c.req.url);
     return auth.handler(c.req.raw);
   });
 

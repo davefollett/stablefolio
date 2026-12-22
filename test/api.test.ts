@@ -5,6 +5,7 @@ import type { SessionUser } from "@/api/types.ts";
 import { horseShares } from "@/db/schema/access.ts";
 import { users } from "@/db/schema/auth.ts";
 import { horseIdentifiers } from "@/db/schema/security.ts";
+import { resolveAuthBaseUrl } from "@/lib/auth.ts";
 import { validateHorseHeight } from "@/lib/validation.ts";
 import { createTestDb } from "./helpers/d1-memory.ts";
 
@@ -399,5 +400,31 @@ describe("Stablefolio Hono /api/v1 endpoints", () => {
       }),
     });
     expect(goodRes.status).toBe(201);
+  });
+
+  it("resolves Better Auth baseURL safely across dev, preview, and production", () => {
+    const preview = resolveAuthBaseUrl(
+      { BETTER_AUTH_URL: "", APP_ENV: "preview" },
+      "https://feat-test-stablefolio.example.workers.dev/login",
+    );
+    expect(preview.baseURL).toBe(
+      "https://feat-test-stablefolio.example.workers.dev",
+    );
+    expect(preview.trustedOrigins).toContain("https://*.workers.dev");
+
+    // Arbitrary spoofed host must NEVER be trusted
+    const spoofed = resolveAuthBaseUrl(
+      { BETTER_AUTH_URL: "", APP_ENV: "preview" },
+      "https://evil.example.com/login",
+    );
+    expect(spoofed.baseURL).toBe("http://localhost:4321");
+
+    // Production with explicit custom domain locks trustedOrigins strictly
+    const prod = resolveAuthBaseUrl(
+      { BETTER_AUTH_URL: "https://app.stablefolio.com", APP_ENV: "production" },
+      "https://evil.example.com/login",
+    );
+    expect(prod.baseURL).toBe("https://app.stablefolio.com");
+    expect(prod.trustedOrigins).toEqual(["https://app.stablefolio.com"]);
   });
 });

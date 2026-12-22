@@ -89,11 +89,42 @@ function interpolateSql(sql, params = []) {
 }
 
 async function main() {
-  const vars = readDevVars();
-  const encKey = vars.IDENTIFIER_ENCRYPTION_KEY_V1;
-  if (!encKey) {
-    console.error("IDENTIFIER_ENCRYPTION_KEY_V1 is missing in .dev.vars.");
-    process.exit(1);
+  const args = new Set(process.argv.slice(2));
+  const isPreviewRemote = args.has("--preview");
+
+  let databaseId = LOCAL_D1_ID;
+  let encKey = "";
+
+  if (isPreviewRemote) {
+    databaseId = (process.env.PREVIEW_D1_DATABASE_ID ?? "").trim();
+    encKey = (process.env.PREVIEW_IDENTIFIER_ENCRYPTION_KEY_V1 ?? "").trim();
+    const prodId = (process.env.PROD_D1_DATABASE_ID ?? "").trim();
+
+    if (!databaseId) {
+      console.error(
+        "Missing PREVIEW_D1_DATABASE_ID. Export your preview D1 database UUID before running db:seed:preview.",
+      );
+      process.exit(1);
+    }
+    if (prodId && databaseId === prodId) {
+      console.error(
+        "Refusing to seed: PREVIEW_D1_DATABASE_ID matches PROD_D1_DATABASE_ID.",
+      );
+      process.exit(1);
+    }
+    if (!encKey) {
+      console.error(
+        "Missing PREVIEW_IDENTIFIER_ENCRYPTION_KEY_V1. Set it to the exact preview encryption key configured in Cloudflare Preview settings.",
+      );
+      process.exit(1);
+    }
+  } else {
+    const vars = readDevVars();
+    encKey = vars.IDENTIFIER_ENCRYPTION_KEY_V1 ?? "";
+    if (!encKey) {
+      console.error("IDENTIFIER_ENCRYPTION_KEY_V1 is missing in .dev.vars.");
+      process.exit(1);
+    }
   }
 
   const passwordHash = await hashPassword(SEED_PASSWORD);
@@ -453,20 +484,21 @@ async function main() {
     sql: interpolateSql(entry.sql, entry.params),
   }));
 
-  const stdout = execFileSync(
-    "npx",
-    [
-      "cf",
-      "d1",
-      "raw",
-      LOCAL_D1_ID,
-      "--local",
-      "--quiet",
-      "--batch",
-      JSON.stringify(compiledBatch),
-    ],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-  );
+  const cfArgs = [
+    "cf",
+    "d1",
+    "raw",
+    databaseId,
+    ...(isPreviewRemote ? [] : ["--local"]),
+    "--quiet",
+    "--batch",
+    JSON.stringify(compiledBatch),
+  ];
+
+  const stdout = execFileSync("npx", cfArgs, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
 
   let inserted = 0;
   try {
@@ -478,8 +510,11 @@ async function main() {
     // Non-JSON output ignored
   }
 
+  const targetLabel = isPreviewRemote
+    ? `Preview D1 (${databaseId})`
+    : "Local D1";
   console.log(
-    `Local D1 seed complete (${inserted} new row${inserted === 1 ? "" : "s"} inserted).`,
+    `${targetLabel} seed complete (${inserted} new row${inserted === 1 ? "" : "s"} inserted).`,
   );
   console.log(`Shared local password for all seeded users: ${SEED_PASSWORD}`);
   console.log("Accounts:");

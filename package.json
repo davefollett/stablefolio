@@ -14,6 +14,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local",
     "db:seed:local": "node scripts/seed-local.mjs",
+    "db:seed:preview": "node scripts/seed-local.mjs --preview",
     "test": "vitest run",
     "test:watch": "vitest"
   },
