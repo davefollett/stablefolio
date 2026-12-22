@@ -3,5 +3,8 @@ import cloudflare from "@astrojs/cloudflare";
 
 export default defineConfig({
   output: "server",
-  adapter: cloudflare(),
+  adapter: cloudflare({
+    // Avoid auto-provisioning a Cloudflare Images binding until image transforms are needed
+    imageService: "passthrough",
+  }),
 });

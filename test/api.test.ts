@@ -17,8 +17,8 @@ function makeKeyBase64(fillByte: number): string {
 
 function makeTestEnv(d1: D1Database): Env {
   return {
+    APP_ENV: "development",
     DB: d1,
-    ATTACHMENTS: {} as R2Bucket,
     BETTER_AUTH_SECRET: "test-secret-must-be-at-least-32-chars-long",
     BETTER_AUTH_URL: "http://localhost:4321",
     IDENTIFIER_ENCRYPTION_KEY_V1: makeKeyBase64(0x42),

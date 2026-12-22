@@ -47,11 +47,7 @@ export default defineConfig(({ mode, isPreview }) => {
       env: {
         APP_ENV: bindings.text(appEnv),
         DB: bindings.d1(d1Options),
-        ATTACHMENTS: bindings.r2({
-          name: isPreview
-            ? "stablefolio-attachments-preview"
-            : "stablefolio-attachments",
-        }),
+        // R2 attachments bucket intentionally omitted until file/scan uploads are implemented
         BETTER_AUTH_SECRET: bindings.secret(),
         BETTER_AUTH_URL: bindings.text(authUrl),
         IDENTIFIER_ENCRYPTION_KEY_V1: bindings.secret(),
